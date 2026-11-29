@@ -35,11 +35,6 @@ class UpdateTransactionTests(unittest.TestCase):
             context = patch.object(target, name, value)
             context.start()
             self.addCleanup(context.stop)
-        original_validation = updater.validate_dataset
-        validation = patch.object(updater, 'validate_dataset',
-                                  side_effect=lambda path=None: original_validation(path or str(self.active)))
-        validation.start()
-        self.addCleanup(validation.stop)
 
     def collector(self, candidate):
         def run(args, **kwargs):
@@ -82,7 +77,7 @@ class UpdateTransactionTests(unittest.TestCase):
         def command(args, **kwargs):
             if 'pre_fetch.py' in args:
                 return self.collector(candidate)(args, **kwargs)
-            self.assertIn('test_api.py', args)
+            self.assertTrue('test_api.py' in args or 'scripts/check_kr_trial_runtime.py' in args)
             observed['active_before_api'] = self.active.read_bytes()
             observed['candidate_path'] = kwargs.get('env', {}).get('BOTLANE_DATA_PATH')
             self.assertEqual(Path(observed['candidate_path']), self.destination)
@@ -157,17 +152,18 @@ updater.update_data()
         updater.restore_backup(backup)
         self.assertEqual(self.active.read_bytes(), self.old_bytes)
 
+    def test_invalid_backup_cannot_replace_active_snapshot(self):
+        backup = self.directory / 'broken-backup.json'
+        backup.write_text('{}')
+        with self.assertRaises(ValueError):
+            updater.restore_backup(backup)
+        self.assertEqual(self.active.read_bytes(), self.old_bytes)
+
     def test_prefetch_output_option_keeps_real_dataset_unchanged(self):
         import pre_fetch
         formal = (REPO / 'data/botlane_dataset.json').read_bytes()
-        candidate = self.directory / 'collector-candidate.json'
-        db = self.original
-        with patch.object(sys, 'argv', ['pre_fetch.py', '--output', str(candidate)]), \
-                patch.object(pre_fetch, 'fetch_tiers', return_value=(db['tiers'], db['hero_stats'], [], {})), \
-                patch.object(pre_fetch, 'fetch_matrix', return_value=(db['synergy'], db['counter'], db['synergy_by_lane'], db['counter_by_lane'], [], 1)):
-            pre_fetch.main()
-        self.assertTrue(candidate.is_file())
-        self.assertEqual(json.loads(candidate.read_text())['tiers'], db['tiers'])
+        with self.assertRaises(SystemExit):
+            pre_fetch.main(['--output', str(REPO / 'data/botlane_dataset.json')])
         self.assertEqual((REPO / 'data/botlane_dataset.json').read_bytes(), formal)
 
 

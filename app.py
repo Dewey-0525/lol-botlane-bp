@@ -180,7 +180,7 @@ def build_search_tokens(cn_name, key, champion_id, aliases):
 def load_db():
     if not os.path.exists(DB_PATH):
         raise FileNotFoundError(
-            "找不到 data/botlane_dataset.json，请先运行 python3 pre_fetch.py"
+            "找不到 data/botlane_dataset.json，请先准备已验收快照并运行 python3 update_data.py"
         )
     with open(DB_PATH, "r", encoding="utf-8") as file:
         db = json.load(file)
@@ -199,12 +199,17 @@ def get_db():
 
 def load_champion_meta(db=None):
     from scripts.kr_trial_catalog import app_metadata
-    data_meta = (db if db is not None else get_db()).get("meta", {})
+    snapshot = db if db is not None else get_db()
+    data_meta = snapshot.get("meta", {})
+    catalog = snapshot.get("champion_catalog")
     catalog_path = (os.environ.get("BOTLANE_CATALOG_PATH") or
                     os.path.join(os.path.dirname(DB_PATH), "champion_catalog.json"))
-    if os.path.exists(catalog_path):
+    if 'champion_catalog' not in snapshot and os.path.exists(catalog_path):
         with open(catalog_path, encoding="utf-8") as file:
             catalog = json.load(file)
+    if 'champion_catalog' in snapshot or catalog is not None:
+        if not isinstance(catalog, dict) or not isinstance(catalog.get('champions'), dict) or not catalog['champions']:
+            raise ValueError("英雄身份资料无效")
         if data_meta.get("positions_required"):
             if (catalog.get("version") != data_meta.get("identity_version") or
                     not str(catalog.get("version", "")).startswith(str(data_meta.get("patch")) + ".")):

@@ -20,11 +20,11 @@ on:
         required: true
         default: probe
         type: choice
-        options: [probe, full, replay]
+        options: [probe, full, replay, production-replay, production-live]
       source_run_id:
         description: Successful full-pool run to replay without recollecting
         required: false
-        default: '45628002260'
+        default: '46263669095'
         type: string
 
 permissions:
@@ -60,13 +60,13 @@ jobs:
       - name: Validate failure boundaries offline
         run: python -m unittest discover -s tests -v
       - name: Capture matching official champion identities
-        if: inputs.scope != 'replay'
+        if: inputs.scope == 'probe' || inputs.scope == 'full'
         run: >-
           python scripts/prepare_kr_identity.py
           --version "$IDENTITY_VERSION"
           --output-dir "$EVIDENCE_ROOT/identity"
       - name: Import verified prior-run evidence without source recollection
-        if: inputs.scope == 'replay'
+        if: inputs.scope == 'replay' || inputs.scope == 'production-replay'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
@@ -148,6 +148,16 @@ jobs:
           fi
           python scripts/check_kr_candidate_server.py \
             --runtime-dir "$RUNTIME_PATH" --output-dir "$EVIDENCE_ROOT/wsgi-recovery"
+      - name: Verify the actual production update entry point in a disposable copy
+        if: inputs.scope == 'production-replay' || inputs.scope == 'production-live'
+        run: |
+          EXTRA_ARGS=()
+          if [ "$VALIDATION_SCOPE" = 'production-replay' ]; then
+            EXTRA_ARGS+=(--source-capture-dir "$EVIDENCE_ROOT/imported")
+          fi
+          python scripts/check_kr_production_update.py \
+            --output-dir "$EVIDENCE_ROOT/production-path" \
+            --patch "$VALIDATION_PATCH" --identity-version "$IDENTITY_VERSION" "${EXTRA_ARGS[@]}"
       - name: Preserve source and failure evidence
         if: always()
         uses: actions/upload-artifact@v7

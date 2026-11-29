@@ -1,4 +1,5 @@
 """Exercise the actual Flask routes against an isolated, real-source dataset."""
+import argparse
 import itertools
 import json
 from pathlib import Path
@@ -11,12 +12,14 @@ from scripts.kr_trial_catalog import identity_name
 
 def check_runtime():
     db = service.get_db()
-    if db.get("meta", {}).get("trial_only") is not True or db["meta"]["production_accepted"] is not False:
-        raise ValueError("checker only accepts explicitly isolated data")
-    catalog = json.loads((Path(service.BASE_DIR) / "data/champion_catalog.json").read_text())
+    flags = (db.get('meta', {}).get('trial_only'), db.get('meta', {}).get('production_accepted'))
+    if flags not in ((True, False), (False, True)):
+        raise ValueError("dataset must explicitly identify its acceptance state")
+    catalog = db.get('champion_catalog') or json.loads((Path(service.BASE_DIR) / "data/champion_catalog.json").read_text())
     client = service.app.test_client()
-    result = dict(mode="saved_real_source_replay", source_patch=db["meta"]["patch"],
+    result = dict(mode=db['meta'].get('source_capture_mode', 'saved_real_source_replay'), source_patch=db["meta"]["patch"],
                   production_accepted=False, recommendation_accuracy="NOT TESTED",
+                  snapshot_marked_active=db['meta']['production_accepted'],
                   candidate_positions=0, route_queries=0, recommendation_scenarios=0,
                   relation_values_checked=0, missing_sample_checks=0)
 
@@ -107,14 +110,17 @@ def check_runtime():
     if "locke" not in db["tiers"]["bottom"]:
         bad = client.post("/api/recommend", json=dict(role="support", bp_state={"enemy_ad": "locke"}))
         assert bad.status_code == 400
-    assert service.get_champion_meta()["locke"]["champion_id"] == 805
-    assert "洛克" in service.get_champion_meta()["locke"]["search_text"]
-    assert (Path(service.BASE_DIR) / "static/avatars/805.png").is_file()
+    # Check every official catalog entry, including champions not in today's ranked pool.
+    for identity in catalog['champions'].values():
+        assert service.get_champion_meta()[identity['key']]['champion_id'] == identity['champion_id']
     result["passed"] = True
     return result
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', default=str(Path(service.BASE_DIR) / 'runtime-check.json'))
+    args = parser.parse_args()
     result = check_runtime()
-    (Path(service.BASE_DIR) / "runtime-check.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=False))

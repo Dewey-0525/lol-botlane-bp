@@ -73,6 +73,23 @@ def make_trial(directory, impossible_rates=False, low_candidate_base=False):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_embedded_identity_moves_with_snapshot_and_ignores_external_catalog(self):
+        import app as service
+        catalog = make_catalog()
+        snapshot = {'meta': {'positions_required': True, 'patch': '16.21', 'identity_version': catalog['version']},
+                    'champion_catalog': catalog}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'catalog.json'
+            path.write_text('{"version":"wrong","champions":{}}')
+            with patch.dict(__import__('os').environ, {'BOTLANE_CATALOG_PATH': str(path)}):
+                self.assertEqual(service.load_champion_meta(snapshot)['ashe']['champion_id'], 22)
+                snapshot['meta']['identity_version'] = '16.23.1'
+                with self.assertRaisesRegex(ValueError, '版本不一致'):
+                    service.load_champion_meta(snapshot)
+                snapshot['champion_catalog'] = None
+                with self.assertRaisesRegex(ValueError, '身份资料无效'):
+                    service.load_champion_meta(snapshot)
+
     def test_actual_loader_joins_legacy_names_by_key_after_mapping_reorder(self):
         import app as service
         reordered = dict(reversed(list(service.HERO_ID_MAPPING.items())))

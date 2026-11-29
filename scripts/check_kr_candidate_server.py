@@ -33,12 +33,13 @@ def main(argv=None):
     catalog = runtime/'data/champion_catalog.json'
     raw = snapshot.read_bytes()
     db = json.loads(raw)
-    if db['meta'].get('trial_only') is not True or db['meta'].get('production_accepted') is not False:
-        raise ValueError('server checker requires explicitly isolated data')
+    if (db['meta'].get('trial_only'), db['meta'].get('production_accepted')) not in ((True, False), (False, True)):
+        raise ValueError('server checker requires an explicit snapshot acceptance state')
     report = dict(started_at_utc=_utc_now(), passed=False, production_accepted=False,
                   mode='REAL_LOOPBACK_TWO_WORKER_GUNICORN_WITH_SAVED_SOURCE',
                   snapshot_sha256=hashlib.sha256(raw).hexdigest(),
                   snapshot_time=db['meta']['update_time'],
+                  snapshot_marked_active=db['meta']['production_accepted'],
                   cloud_run_id=os.environ.get('GITHUB_RUN_ID'),
                   recommendation_accuracy='NOT TESTED',
                   limitation='Local runner WSGI recovery; not a Render deployment or platform rollback')

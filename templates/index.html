@@ -835,6 +835,7 @@
     }
     @media (max-width: 560px) {
       .bp-grid, .summary, .precise-grid, .detail-grid { grid-template-columns: 1fr; }
+      .metric.wide { grid-column: 1 / -1; }
       .precision-hero { align-items: stretch; flex-direction: column; }
       .precision-hero-actions { justify-content: space-between; }
       .score-grid { grid-template-columns: 1fr; }
@@ -1945,8 +1946,7 @@
       latestSynergyRows = data.results || [];
       renderSynergyRows();
       const sortText = synergySort.value === "games" ? "组合场次最多" : "胜率最高";
-      statusEl.textContent = `协同查询：${data.champion.display_name || data.champion.cn_name || champion}，${sortText}`;
-      document.querySelector("#synergy_status").textContent = statusEl.textContent;
+      document.querySelector("#synergy_status").textContent = `协同查询：${data.champion.display_name || data.champion.cn_name || champion}，${sortText}`;
       if (latestSynergyRows.length === 0) document.querySelector("#synergy_status").textContent += "，暂无达到 100 场的配合数据。";
     }
 
@@ -1968,8 +1968,7 @@
       renderSimpleRows(document.querySelector("#counter_support_results"), supportRows, "win_rate", true, true);
       document.querySelector("#counter_adc_count").textContent = `${adcRows.length} 条`;
       document.querySelector("#counter_support_count").textContent = `${supportRows.length} 条`;
-      statusEl.textContent = `反制查询：${champion}`;
-      document.querySelector("#counter_status").textContent = statusEl.textContent;
+      document.querySelector("#counter_status").textContent = `反制查询：${champion}`;
       if (adcRows.length === 0 && supportRows.length === 0) document.querySelector("#counter_status").textContent += "，暂无达到 100 场的对位数据。";
     }
 
@@ -1977,7 +1976,6 @@
       const data = await (await fetch(`/api/tier/${tierLane.value}`)).json();
       const rows = (data.results || []).map((row) => ({...row, display_name: row.cn_name, english_name: row.name}));
       renderSimpleRows(document.querySelector("#tier_results"), rows, "win_rate", true);
-      statusEl.textContent = `梯队榜：${tierLane.value === "bottom" ? "ADC" : "辅助"}`;
     }
 
     tabButtons.forEach((button) => {

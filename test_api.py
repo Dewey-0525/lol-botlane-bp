@@ -119,8 +119,8 @@ def test_recommend_rejects_wrong_lane_champions(client):
 
 
 def test_side_features(client):
-    assert_ok(client.get("/api/synergy/jinx?top_n=3"), "/api/synergy/jinx")
-    assert_ok(client.get("/api/counter/jinx?top_n=3"), "/api/counter/jinx")
+    assert_ok(client.get("/api/synergy/jinx?top_n=3&lane=bottom"), "/api/synergy/jinx")
+    assert_ok(client.get("/api/counter/jinx?top_n=3&lane=bottom"), "/api/counter/jinx")
     data = assert_ok(client.get("/api/tier/support"), "/api/tier/support")
     assert data["results"], "tier results are empty"
 

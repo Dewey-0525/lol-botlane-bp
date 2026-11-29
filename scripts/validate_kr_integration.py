@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -25,7 +26,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     output = create_output_dir(args.output_dir)
     report = dict(started_at_utc=_utc_now(), output=str(output), production_accepted=False,
-                  mode="saved_real_source_replay", cloud_new_code="NOT RUN",
+                  mode="saved_real_source_replay",
+                  cloud_new_code="MANUAL_GITHUB_ACTIONS" if os.environ.get("GITHUB_ACTIONS") == "true" else "NOT RUN",
+                  execution={key: os.environ.get(key) for key in ("GITHUB_RUN_ID", "GITHUB_SHA", "GITHUB_REF", "RUNNER_OS")},
                   protected_before=hashes(PROTECTED), passed=False)
     print(f"Integration evidence: {output}", flush=True)
     try:
@@ -48,6 +51,11 @@ def main(argv=None):
         if not report["existing_admission_checks"]["passed"]:
             raise ValueError("trial data does not meet existing production coverage floors")
         runtime = prepare_runtime(output / "runtime")
+        source_files = ("app.py", "bp_engine.py", "templates/index.html")
+        report["candidate_source_hashes"] = hashes(source_files)
+        report["runtime_source_hashes"] = {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest() for name in source_files}
+        if report["candidate_source_hashes"] != report["runtime_source_hashes"]:
+            raise ValueError("runtime differs from actual candidate code")
         portraits = 0
         for row in catalog["champions"].values():
             target = runtime / f"static/avatars/{row['champion_id']}.png"
@@ -64,7 +72,7 @@ def main(argv=None):
             shutil.copyfile(asset, target)
             portraits += 1
         report["official_portraits_added_to_trial_only"] = portraits
-        save(runtime / "data/trial_catalog.json", catalog)
+        save(runtime / "data/champion_catalog.json", catalog)
         save(runtime / "data/botlane_dataset.json", dataset)
         child = subprocess.run([sys.executable, "scripts/check_kr_trial_runtime.py"],
                                cwd=runtime, capture_output=True, text=True, timeout=180)

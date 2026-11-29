@@ -20,10 +20,16 @@ on:
         required: true
         default: probe
         type: choice
-        options: [probe, full]
+        options: [probe, full, replay]
+      source_run_id:
+        description: Successful full-pool run to replay without recollecting
+        required: false
+        default: '45628002260'
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: isolated-kr-source-${{ github.ref }}
@@ -54,10 +60,45 @@ jobs:
       - name: Validate failure boundaries offline
         run: python -m unittest discover -s tests -v
       - name: Capture matching official champion identities
+        if: inputs.scope != 'replay'
         run: >-
           python scripts/prepare_kr_identity.py
           --version "$IDENTITY_VERSION"
           --output-dir "$EVIDENCE_ROOT/identity"
+      - name: Import verified prior-run evidence without source recollection
+        if: inputs.scope == 'replay'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+          mkdir -p "$EVIDENCE_ROOT"
+          gh run view "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --json conclusion,status,headSha,headBranch,url > "$EVIDENCE_ROOT/imported-run.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          run = json.loads((Path(os.environ['EVIDENCE_ROOT'])/'imported-run.json').read_text())
+          if run['conclusion'] != 'success' or run['status'] != 'completed' or not run['headBranch'].startswith('codex/data-reliability-'):
+              raise ValueError('source run was not a successful isolated validation')
+          PY
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "kr-acceptance-$SOURCE_RUN_ID-1" --dir "$EVIDENCE_ROOT/imported"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ['EVIDENCE_ROOT'])/'imported'
+          report = json.loads((root/'full/report.json').read_text())
+          manifest = json.loads((root/'full/manifest.json').read_text())
+          catalog = json.loads((root/'identity/catalog.json').read_text())
+          roster = json.loads((root/'full/roster-stability.json').read_text())
+          if report['exit_code'] != 0 or not report['all_planned_rounds_completed'] or report['source_count_regression_detected']:
+              raise ValueError('source run did not complete source consistency checks')
+          if not roster['pool_unchanged']:
+              raise ValueError('source run end roster was different')
+          if manifest['patch'] != os.environ['VALIDATION_PATCH'] or catalog['version'] != os.environ['IDENTITY_VERSION']:
+              raise ValueError('requested replay scope differs from captured evidence')
+          PY
       - name: Probe three explicit KR positions without publishing
         if: inputs.scope == 'probe'
         run: >-
@@ -88,6 +129,15 @@ jobs:
           python scripts/check_kr_roster_stability.py
           --trial-dir "$EVIDENCE_ROOT/full"
           --catalog-file "$EVIDENCE_ROOT/identity/catalog.json"
+      - name: Replay saved raw evidence through the actual candidate code
+        if: inputs.scope == 'replay'
+        run: |
+          for round in 1 2 3; do
+            python scripts/validate_kr_integration.py \
+              --trial-dir "$EVIDENCE_ROOT/imported/full" --round "$round" \
+              --catalog-source-dir "$EVIDENCE_ROOT/imported/identity" \
+              --output-dir "$EVIDENCE_ROOT/replayed-application/round-$round"
+          done
       - name: Preserve source and failure evidence
         if: always()
         uses: actions/upload-artifact@v7

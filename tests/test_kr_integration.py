@@ -73,6 +73,31 @@ def make_trial(directory, impossible_rates=False, low_candidate_base=False):
 
 
 class IdentityTests(unittest.TestCase):
+    def test_actual_loader_joins_legacy_names_by_key_after_mapping_reorder(self):
+        import app as service
+        reordered = dict(reversed(list(service.HERO_ID_MAPPING.items())))
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.object(service, "DB", {"meta": {}}), \
+                patch.object(service, "HERO_ID_MAPPING", reordered), \
+                patch.dict(__import__('os').environ, {"BOTLANE_CATALOG_PATH": str(Path(temp) / 'missing.json')}):
+            meta = service.load_champion_meta()
+        self.assertEqual(meta['ashe']['champion_id'], 22)
+        self.assertEqual(meta['ashe']['cn_name'], '寒冰射手')
+        self.assertEqual(meta['leona']['champion_id'], 89)
+        self.assertEqual(meta['leona']['cn_name'], '曙光女神')
+
+    def test_actual_loader_refuses_missing_or_wrong_version_catalog_for_new_schema(self):
+        import app as service
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'catalog.json'
+            with patch.object(service, 'DB', {'meta': {'positions_required': True, 'patch': '16.23', 'identity_version': '16.23.1'}}), \
+                    patch.dict(__import__('os').environ, {'BOTLANE_CATALOG_PATH': str(path)}):
+                with self.assertRaisesRegex(ValueError, '缺少配套'):
+                    service.load_champion_meta()
+                path.write_text(json.dumps(make_catalog()))
+                with self.assertRaisesRegex(ValueError, '版本不一致'):
+                    service.load_champion_meta()
+
     def test_identity_join_survives_mapping_and_locale_reordering(self):
         catalog = make_catalog()
         self.assertEqual(catalog["champions"]["22"]["cn_name"],"寒冰射手")
@@ -186,10 +211,10 @@ class RuntimeTests(unittest.TestCase):
                      synergy_by_lane={"support":{"ashe":{"leona":{"win_rate":10,"games":999}},"leona":{"ashe":{"win_rate":60,"games":123}}},"bottom":{"ashe":{"leona":{"win_rate":55,"games":111}}}},
                      counter_by_lane={"bottom":{"ashe":{"vs_adc":{},"vs_sup":{"leona":{"win_rate":40,"games":222}}}},"support":{"ashe":{"vs_adc":{},"vs_sup":{"leona":{"win_rate":80,"games":333}}},"leona":{"vs_adc":{"ashe":{"win_rate":60,"games":444}},"vs_sup":{"ashe":{"win_rate":20,"games":555}}}}})
 
-    def test_reproduced_reversed_synergy_uses_correct_candidate_position(self):
+    def test_actual_engine_and_runtime_use_correct_candidate_position(self):
         old=original_engine.calculate_synergy_bonus(self.db,"leona","ashe",0,0,"support")
         fixed=self.engine.calculate_synergy_bonus(self.db,"leona","ashe",0,0,"support")
-        self.assertEqual(old["duo_games"],999)
+        self.assertEqual(old["duo_games"],123)
         self.assertEqual(fixed["duo_games"],123)
         # This output is the existing smoothed value, not raw 60 percent.
         self.assertAlmostEqual(fixed["actual_duo_absolute_winrate"],(.60*123+.5*1000)/(123+1000))
@@ -211,8 +236,18 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.engine.find_counter_picks("ashe","support",self.db)
 
     def test_score_constants_are_unchanged(self):
-        for name,value in vars(original_engine).items():
-            if name.isupper():self.assertEqual(getattr(self.engine,name),value,name)
+        expected=json.loads((REPO_ROOT/'tests/fixtures/scoring_constants.json').read_text())
+        self.assertEqual(expected['baseline_commit'], 'dc7da55')
+        for name,value in expected['constants'].items():
+            actual=getattr(self.engine,name)
+            if name == 'COMBO_TAG_OVERRIDES':
+                actual={'|'.join(sorted(heroes)):tags for heroes,tags in actual.items()}
+            actual=json.loads(json.dumps(actual))
+            self.assertEqual(actual,value,name)
+
+    def test_runtime_uses_actual_candidate_code_without_hidden_repair(self):
+        for name,source in self.sources.items():
+            self.assertEqual(source,(REPO_ROOT/name).read_text(),name)
 
     def test_app_routes_reject_ambiguous_position_and_accept_explicit_position(self):
         module=types.ModuleType("kr_trial_test_app");module.__file__=str(REPO_ROOT/"app.py")

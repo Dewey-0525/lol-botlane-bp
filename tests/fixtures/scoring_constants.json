@@ -1,0 +1,523 @@
+{
+  "baseline_commit": "dc7da55",
+  "constants": {
+    "CHAMPION_TAGS": {
+      "aphelios": [
+        "发育",
+        "团战",
+        "后期"
+      ],
+      "ashe": [
+        "功能",
+        "开视野",
+        "消耗"
+      ],
+      "caitlyn": [
+        "推线",
+        "消耗",
+        "前期压制"
+      ],
+      "draven": [
+        "对线压制",
+        "滚雪球",
+        "高风险"
+      ],
+      "ezreal": [
+        "拉扯",
+        "消耗",
+        "安全发育"
+      ],
+      "jhin": [
+        "控制衔接",
+        "远程消耗",
+        "中期节奏"
+      ],
+      "jinx": [
+        "发育",
+        "团战",
+        "后期收割"
+      ],
+      "kaisa": [
+        "爆发",
+        "进场",
+        "中后期"
+      ],
+      "kalista": [
+        "对线压制",
+        "控龙",
+        "前中期"
+      ],
+      "kogmaw": [
+        "发育",
+        "保护核心",
+        "后期输出"
+      ],
+      "lucian": [
+        "爆发换血",
+        "前中期",
+        "抢线"
+      ],
+      "missfortune": [
+        "团战",
+        "压血线",
+        "中期"
+      ],
+      "nilah": [
+        "近身爆发",
+        "all-in",
+        "团战"
+      ],
+      "samira": [
+        "all-in",
+        "收割",
+        "高风险"
+      ],
+      "senna": [
+        "消耗",
+        "成长",
+        "功能"
+      ],
+      "sivir": [
+        "清线",
+        "拉扯",
+        "团战"
+      ],
+      "smolder": [
+        "发育",
+        "成长",
+        "后期"
+      ],
+      "tristana": [
+        "爆发",
+        "推塔",
+        "all-in"
+      ],
+      "twitch": [
+        "发育",
+        "隐身找机会",
+        "后期"
+      ],
+      "varus": [
+        "消耗",
+        "控制衔接",
+        "前中期"
+      ],
+      "vayne": [
+        "发育",
+        "单点突破",
+        "后期"
+      ],
+      "xayah": [
+        "反打",
+        "自保",
+        "团战"
+      ],
+      "zeri": [
+        "拉扯",
+        "发育",
+        "团战"
+      ],
+      "ziggs": [
+        "推线",
+        "消耗",
+        "控塔"
+      ],
+      "alistar": [
+        "强开",
+        "反开",
+        "游走"
+      ],
+      "amumu": [
+        "强开",
+        "团控",
+        "all-in"
+      ],
+      "bard": [
+        "游走",
+        "开团",
+        "节奏"
+      ],
+      "blitzcrank": [
+        "先手机会",
+        "游走",
+        "高风险"
+      ],
+      "brand": [
+        "消耗",
+        "压血线",
+        "团战伤害"
+      ],
+      "braum": [
+        "保护",
+        "反开",
+        "防突进"
+      ],
+      "janna": [
+        "保护",
+        "反打",
+        "拉扯"
+      ],
+      "karma": [
+        "抢线",
+        "消耗",
+        "前中期"
+      ],
+      "leona": [
+        "强开",
+        "all-in",
+        "前期"
+      ],
+      "lulu": [
+        "保护",
+        "强化核心",
+        "后期团战"
+      ],
+      "lux": [
+        "消耗",
+        "控制衔接",
+        "压血线"
+      ],
+      "milio": [
+        "保护",
+        "拉扯",
+        "强化核心"
+      ],
+      "morgana": [
+        "反开",
+        "免控",
+        "消耗"
+      ],
+      "nami": [
+        "消耗",
+        "强化普攻",
+        "前中期"
+      ],
+      "nautilus": [
+        "强开",
+        "控制链",
+        "前中期"
+      ],
+      "poppy": [
+        "反突进",
+        "保护",
+        "前中期"
+      ],
+      "pyke": [
+        "游走",
+        "击杀",
+        "高风险"
+      ],
+      "rakan": [
+        "开团",
+        "反开",
+        "机动"
+      ],
+      "rell": [
+        "强开",
+        "团控",
+        "all-in"
+      ],
+      "renata": [
+        "反开",
+        "保护",
+        "团战"
+      ],
+      "seraphine": [
+        "消耗",
+        "团战",
+        "保护"
+      ],
+      "sona": [
+        "发育",
+        "团战",
+        "后期"
+      ],
+      "soraka": [
+        "保护",
+        "续航",
+        "反消耗"
+      ],
+      "tahmkench": [
+        "保护",
+        "反打",
+        "防突进"
+      ],
+      "taric": [
+        "反开",
+        "保护",
+        "团战"
+      ],
+      "thresh": [
+        "先手机会",
+        "保护",
+        "游走"
+      ],
+      "velkoz": [
+        "远程消耗",
+        "压血线",
+        "技能命中"
+      ],
+      "xerath": [
+        "远程消耗",
+        "压血线",
+        "推线"
+      ],
+      "zilean": [
+        "保护",
+        "加速拉扯",
+        "容错"
+      ],
+      "zyra": [
+        "消耗",
+        "反打",
+        "压线"
+      ]
+    },
+    "COMBO_TAG_OVERRIDES": {
+      "lucian|nami": [
+        "爆发换血",
+        "前中期节奏"
+      ],
+      "lucian|thresh": [
+        "先手爆发",
+        "前中期节奏"
+      ],
+      "braum|lucian": [
+        "反打换血",
+        "前中期节奏"
+      ],
+      "lucian|milio": [
+        "强化换血",
+        "拉扯保护"
+      ],
+      "jinx|lulu": [
+        "发育保护",
+        "后期团战"
+      ],
+      "jinx|thresh": [
+        "保护发育",
+        "先手衔接"
+      ],
+      "braum|jinx": [
+        "发育保护",
+        "反打拉扯"
+      ],
+      "kogmaw|lulu": [
+        "保护核心",
+        "后期团战"
+      ],
+      "milio|zeri": [
+        "拉扯保护",
+        "团战输出"
+      ],
+      "caitlyn|lux": [
+        "推线消耗",
+        "夹子控制"
+      ],
+      "caitlyn|karma": [
+        "抢线压制",
+        "前期控龙"
+      ],
+      "caitlyn|morgana": [
+        "推线压制",
+        "免控保护"
+      ],
+      "draven|thresh": [
+        "击杀压制",
+        "滚雪球"
+      ],
+      "draven|pyke": [
+        "击杀压制",
+        "高风险滚雪球"
+      ],
+      "rell|samira": [
+        "all-in爆发",
+        "团战进场"
+      ],
+      "nautilus|samira": [
+        "all-in爆发",
+        "控制进场"
+      ],
+      "leona|samira": [
+        "all-in爆发",
+        "前期击杀"
+      ],
+      "kaisa|nautilus": [
+        "控制进场",
+        "中期抓机会"
+      ],
+      "kaisa|rell": [
+        "控制进场",
+        "中期抓机会"
+      ],
+      "rakan|xayah": [
+        "反打开团",
+        "中期节奏"
+      ],
+      "braum|xayah": [
+        "反打保护",
+        "团战站位"
+      ],
+      "ashe|varus": [
+        "远程消耗",
+        "控制衔接"
+      ],
+      "jhin|xerath": [
+        "远程消耗",
+        "控制衔接"
+      ],
+      "jhin|karma": [
+        "远程消耗",
+        "中期节奏"
+      ],
+      "ezreal|karma": [
+        "推线消耗",
+        "安全拉扯"
+      ],
+      "bard|ezreal": [
+        "安全发育",
+        "游走节奏"
+      ]
+    },
+    "VALID_ROLES": [
+      "support",
+      "adc"
+    ],
+    "VALID_KEYS": [
+      "ally_ad",
+      "ally_sup",
+      "enemy_ad",
+      "enemy_sup"
+    ],
+    "TIME_BUCKETS": [
+      "0-20",
+      "20-25",
+      "25-30",
+      "30-35",
+      "35+"
+    ],
+    "TIER_SCORES": {
+      "S+": 57,
+      "S": 55,
+      "S-": 53,
+      "A+": 51,
+      "A": 49,
+      "A-": 47,
+      "B+": 45,
+      "B": 43,
+      "B-": 41,
+      "C+": 39,
+      "C": 37,
+      "C-": 35,
+      "D+": 33,
+      "D": 31,
+      "D-": 29
+    },
+    "TIER_PRIOR_RATINGS": {
+      "S+": 18,
+      "S": 14,
+      "S-": 10,
+      "A+": 7,
+      "A": 4,
+      "A-": 2,
+      "B+": 0,
+      "B": -2,
+      "B-": -4,
+      "C+": -6,
+      "C": -8,
+      "C-": -10,
+      "D+": -12,
+      "D": -14,
+      "D-": -16
+    },
+    "EVIDENCE_LABELS": {
+      "counter": "对位",
+      "synergy": "配合",
+      "base": "基础表现"
+    },
+    "MISSING_FIELD_LABELS": {
+      "counter": "克制数据不足",
+      "counter_partial": "部分克制数据不足",
+      "synergy": "配合数据不足"
+    },
+    "CONFIDENCE_LABELS": {
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "very_low": "极低"
+    },
+    "HERO_PRIOR_GAMES": 1000,
+    "HERO_CONFIDENCE_GAMES": 3000,
+    "TIME_PRIOR_GAMES": 500,
+    "DUO_PRIOR_GAMES": 1000,
+    "MATCHUP_PRIOR_GAMES": 1000,
+    "LEGACY_RELATION_GAMES": 300,
+    "RELATION_CONFIDENCE_GAMES": 1500,
+    "SYNERGY_ABSOLUTE_WEIGHT": 0.0,
+    "SYNERGY_RESIDUAL_WEIGHT": 0.75,
+    "COUNTER_ABSOLUTE_WEIGHT": 0.0,
+    "COUNTER_RESIDUAL_WEIGHT": 0.75,
+    "RELATION_MATURITY_WEIGHT": 0.25,
+    "RELATION_AMPLIFICATION_FACTOR": 2.0,
+    "RELATION_MATURITY_REFERENCE_GAMES": 3000,
+    "RELATION_LOCAL_MATURITY_FACTOR": 0.85,
+    "RELATION_MATURITY_MIN_WINRATE": 0.485,
+    "MATURE_RELATION_FLOOR_GAMES": 10000,
+    "MATURE_RELATION_FLOOR_WINRATE": 0.49,
+    "MATURE_RELATION_FLOOR_MIN_GAP": -1.0,
+    "MATURE_RELATION_FLOOR_SCORE": 3.0,
+    "COMPONENT_CALIBRATION_SCALE": 30.0,
+    "COMPONENT_CALIBRATION_LIMIT": 30.0,
+    "BASE_CALIBRATION_LIMIT": 22.0,
+    "CONTEXT_GAP_THRESHOLD": 10.0,
+    "CONTEXT_GAP_PENALTY_FACTOR": 0.25,
+    "CONTEXT_GAP_PENALTY_CAP": 4.0,
+    "CONTEXT_SUPPORT_TARGET": 13.0,
+    "CONTEXT_SUPPORT_BASE_THRESHOLD": 14.0,
+    "CONTEXT_SUPPORT_PENALTY_FACTOR": 0.45,
+    "CONTEXT_SUPPORT_BASE_FACTOR": 0.12,
+    "CONTEXT_TOTAL_PENALTY_CAP": 5.0,
+    "STRONG_RELATION_WINRATE": 0.54,
+    "STRONG_RELATION_GAMES": 1000,
+    "STRONG_SYNERGY_FLOOR": 8.0,
+    "STRONG_COUNTER_FLOOR": 6.0,
+    "MISSING_SYNERGY_PENALTY": -10.0,
+    "MISSING_COUNTER_PENALTY": -4.0,
+    "MIN_WINRATE": 0.001,
+    "MAX_WINRATE": 0.999,
+    "STATE_INFO": {
+      "S1": {
+        "label": "盲选",
+        "description": "还不知道队友和对手，先推荐当前版本表现稳定的英雄。"
+      },
+      "S2": {
+        "label": "已选队友",
+        "description": "会优先看这个英雄和己方下路搭档过去配得好不好。"
+      },
+      "S3": {
+        "label": "已知敌方 ADC",
+        "description": "会优先看这个英雄打敌方 ADC 时表现好不好。"
+      },
+      "S4": {
+        "label": "已知敌方辅助",
+        "description": "会优先看这个英雄面对敌方辅助时表现好不好。"
+      },
+      "S5": {
+        "label": "已知敌方下路",
+        "description": "会看这个英雄打敌方 ADC 和辅助时，整体是不是更好打。"
+      },
+      "S6": {
+        "label": "队友 + 敌方 ADC",
+        "description": "会同时看和队友是否好配，以及打敌方 ADC 是否舒服。"
+      },
+      "S7": {
+        "label": "队友 + 敌方辅助",
+        "description": "会同时看和队友是否好配，以及面对敌方辅助是否舒服。"
+      },
+      "S8": {
+        "label": "下路信息完整",
+        "description": "会一起看三件事：英雄本身强不强、和队友搭不搭、打敌方下路好不好打。"
+      }
+    }
+  }
+}

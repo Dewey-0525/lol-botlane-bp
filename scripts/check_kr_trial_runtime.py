@@ -13,7 +13,7 @@ def check_runtime():
     db = service.get_db()
     if db.get("meta", {}).get("trial_only") is not True or db["meta"]["production_accepted"] is not False:
         raise ValueError("checker only accepts explicitly isolated data")
-    catalog = json.loads((Path(service.BASE_DIR) / "data/trial_catalog.json").read_text())
+    catalog = json.loads((Path(service.BASE_DIR) / "data/champion_catalog.json").read_text())
     client = service.app.test_client()
     result = dict(mode="saved_real_source_replay", source_patch=db["meta"]["patch"],
                   production_accepted=False, recommendation_accuracy="NOT TESTED",

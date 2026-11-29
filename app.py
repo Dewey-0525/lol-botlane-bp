@@ -194,27 +194,52 @@ def get_db():
 
 
 def load_champion_meta():
-    cn_names = []
-    if os.path.exists(CN_NAMES_PATH):
-        with open(CN_NAMES_PATH, "r", encoding="utf-8") as file:
-            cn_names = [line.strip() for line in file if line.strip()]
+    from scripts.kr_trial_catalog import app_metadata
+    data_meta = get_db().get("meta", {})
+    catalog_path = (os.environ.get("BOTLANE_CATALOG_PATH") or
+                    os.path.join(os.path.dirname(DB_PATH), "champion_catalog.json"))
+    if os.path.exists(catalog_path):
+        with open(catalog_path, encoding="utf-8") as file:
+            catalog = json.load(file)
+        if data_meta.get("positions_required"):
+            if (catalog.get("version") != data_meta.get("identity_version") or
+                    not str(catalog.get("version", "")).startswith(str(data_meta.get("patch")) + ".")):
+                raise ValueError("英雄身份资料与数据版本不一致")
+        return app_metadata(catalog, CHAMPION_ALIASES, build_search_tokens)
+    if data_meta.get("positions_required"):
+        raise ValueError("按位置数据缺少配套英雄身份资料")
 
+    # Legacy snapshots remain readable for rollback. Join the two explicit
+    # name files by English key, never by the mapping's insertion order.
+    names_dir = os.path.dirname(CN_NAMES_PATH)
+    with open(os.path.join(names_dir, "hero_names.txt"), encoding="utf-8") as file:
+        english = [line.strip().lower() for line in file if line.strip()]
+    with open(CN_NAMES_PATH, encoding="utf-8") as file:
+        chinese = [line.strip() for line in file if line.strip()]
+    if len(english) != len(chinese) or len(set(english)) != len(english) or set(english) != set(HERO_ID_MAPPING):
+        raise ValueError("旧版英雄名称资料缺失或身份不一致")
+    labels = dict(zip(english, chinese))
     meta = {}
-    for (key, champion_id), cn_name in zip(HERO_ID_MAPPING.items(), cn_names):
+    for key, champion_id in HERO_ID_MAPPING.items():
         aliases = CHAMPION_ALIASES.get(key, [])
-        search_tokens = build_search_tokens(cn_name, key, champion_id, aliases)
-        search_text = " ".join(token["value"] for token in search_tokens).lower()
-        meta[key] = {
-            "id": key,
-            "name": key.title(),
-            "cn_name": cn_name,
-            "aliases": aliases,
-            "champion_id": champion_id,
-            "avatar": f"/static/avatars/{champion_id}.png",
-            "search_tokens": search_tokens,
-            "search_text": search_text,
-        }
+        tokens = build_search_tokens(labels[key], key, champion_id, aliases)
+        meta[key] = dict(id=key, name=key.title(), cn_name=labels[key], aliases=aliases,
+                         champion_id=champion_id, avatar=f"/static/avatars/{champion_id}.png",
+                         search_tokens=tokens, search_text=" ".join(token["value"] for token in tokens).lower())
     return meta
+
+
+def query_lane(db, champion):
+    requested = request.args.get("lane", "").strip().lower()
+    eligible = [lane for lane in ("bottom", "support")
+                if db["tiers"].get(lane, {}).get(champion) not in (None, "?")]
+    if requested:
+        if requested not in eligible:
+            return None, api_error("该英雄在所选位置没有可用数据", eligible_lanes=eligible)
+        return requested, None
+    if len(eligible) != 1:
+        return None, api_error("请指定英雄的位置：ADC 或辅助", eligible_lanes=eligible)
+    return eligible[0], None
 
 
 def get_champion_meta():
@@ -366,7 +391,7 @@ def health():
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", trial_only=get_db().get("meta", {}).get("trial_only") is True)
 
 
 @app.get("/api/champions")
@@ -428,17 +453,21 @@ def counter(champion):
     champion = champion.strip().lower()
     if not champion:
         return api_error("champion 不能为空")
+    lane, error = query_lane(db, champion)
+    if error is not None:
+        return error
 
     return jsonify(
         {
             "ok": True,
+            "lane": lane,
             "champion": champion,
             "data_meta": db.get("meta", {}),
             "adc": enrich_recommendation_rows(
-                find_counter_picks(champion, "adc", db, top_n=top_n)
+                find_counter_picks(champion, "adc", db, top_n=top_n, enemy_lane=lane)
             ),
             "support": enrich_recommendation_rows(
-                find_counter_picks(champion, "support", db, top_n=top_n)
+                find_counter_picks(champion, "support", db, top_n=top_n, enemy_lane=lane)
             ),
         }
     )
@@ -451,12 +480,15 @@ def synergy(champion):
     champion = champion.strip().lower()
     if not champion:
         return api_error("champion 不能为空")
+    lane, error = query_lane(db, champion)
+    if error is not None:
+        return error
 
     rows = []
-    for partner, raw_value in db["synergy"].get(champion, {}).items():
-        lane = "bottom" if partner in db["tiers"].get("bottom", {}) else "support"
-        tier = db["tiers"].get(lane, {}).get(partner)
-        if tier == "?":
+    partner_lane = "support" if lane == "bottom" else "bottom"
+    for partner, raw_value in db["synergy_by_lane"][lane].get(champion, {}).items():
+        tier = db["tiers"].get(partner_lane, {}).get(partner)
+        if tier in (None, "?"):
             continue
         stat = extract_stat(raw_value, legacy_games=300)
         rows.append(
@@ -472,6 +504,7 @@ def synergy(champion):
     return jsonify(
         {
             "ok": True,
+            "lane": lane,
             "champion": enrich_champion(champion),
             "data_meta": db.get("meta", {}),
             "results": enrich_recommendation_rows(rows[:top_n]),
@@ -486,11 +519,15 @@ def matchup(champion):
     champion = champion.strip().lower()
     if not champion:
         return api_error("champion 不能为空")
+    lane, error = query_lane(db, champion)
+    if error is not None:
+        return error
 
-    data = db["counter"].get(champion, {})
+    data = db["counter_by_lane"][lane].get(champion, {})
     return jsonify(
         {
             "ok": True,
+            "lane": lane,
             "champion": enrich_champion(champion),
             "data_meta": db.get("meta", {}),
             "vs_adc": build_score_rows(

@@ -8,6 +8,9 @@ venv/
 env/
 
 data/backups/
+data/*.update.lock
+data/.botlane-update-*/
+data/.botlane-restore-*/
 *.log
 
 extracted_images/

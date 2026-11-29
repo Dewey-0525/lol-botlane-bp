@@ -846,6 +846,7 @@
 <body>
   <header>
     <h1>LoL 下路 BP 助手</h1>
+      {% if trial_only %}<p>隔离验证：试验数据，未正式接入。</p>{% endif %}
   </header>
 
   <main>
@@ -919,6 +920,7 @@
       <div class="metric"><span>返回推荐</span><strong id="total">-</strong></div>
       <div class="metric"><span>高可信</span><strong id="high_count">-</strong></div>
       <div class="metric"><span>数据更新时间</span><strong id="update_time">-</strong></div>
+      <div class="metric"><span>数据范围与版本</span><strong id="data_scope">-</strong></div>
     </section>
 
     <section class="precise-panel" id="precise_panel">
@@ -952,6 +954,13 @@
           <input id="synergy_champion" autocomplete="off" placeholder="输入中文名或英文名">
           <div class="suggestions" id="synergy_champion_suggestions"></div>
         </label>
+        <label>英雄位置
+          <select id="synergy_lane">
+            <option value="">请选择位置</option>
+            <option value="bottom">ADC</option>
+            <option value="support">辅助</option>
+          </select>
+        </label>
         <button class="primary" id="query_synergy" type="button">查询协同</button>
         <label>排序方式
           <select id="synergy_sort">
@@ -960,6 +969,7 @@
           </select>
         </label>
       </section>
+      <p id="synergy_status" role="status" aria-live="polite"></p>
       <h2 class="section-title">最佳搭档</h2>
       <table>
         <thead><tr><th>排名</th><th>英雄</th><th>梯队</th><th>胜率</th><th>场次</th></tr></thead>
@@ -973,8 +983,16 @@
           <input id="counter_champion" autocomplete="off" placeholder="输入中文名或英文名">
           <div class="suggestions" id="counter_champion_suggestions"></div>
         </label>
+        <label>英雄位置
+          <select id="counter_lane">
+            <option value="">请选择位置</option>
+            <option value="bottom">ADC</option>
+            <option value="support">辅助</option>
+          </select>
+        </label>
         <button class="primary" id="query_counter" type="button">查询反制</button>
       </section>
+      <p id="counter_status" role="status" aria-live="polite"></p>
       <section class="split">
         <div>
           <h2 class="section-title">推荐 ADC<span class="result-count" id="counter_adc_count">0 条</span></h2>
@@ -1129,6 +1147,7 @@
       total: document.querySelector("#total"),
       high: document.querySelector("#high_count"),
       update: document.querySelector("#update_time"),
+      scope: document.querySelector("#data_scope"),
     };
 
     let role = "support";
@@ -1729,7 +1748,19 @@
       fillDatalist("#bottom_list", data.bottom);
       fillDatalist("#support_list", data.support);
       fillDatalist("#all_champion_list", [...data.bottom, ...data.support]);
-      metrics.update.textContent = data.data_meta.update_time || "-";
+      const meta = data.data_meta || {};
+      const rawTime = meta.update_time || "";
+      const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/.test(rawTime);
+      const parsedTime = hasTimezone ? new Date(rawTime) : null;
+      metrics.update.textContent = parsedTime && !Number.isNaN(parsedTime.getTime())
+        ? `${parsedTime.toLocaleString("zh-CN", {timeZone: "Asia/Shanghai", hour12: false})}（北京时间）`
+        : (rawTime ? `${rawTime}（时区未记录）` : "未记录");
+      metrics.scope.textContent = [
+        meta.region === "kr" ? "韩服" : (meta.region || "地区未记录"),
+        meta.tier === "emerald_plus" ? "翡翠以上" : (meta.tier || "段位未记录"),
+        meta.queue === "ranked" ? "排位" : (meta.queue || "模式未记录"),
+        meta.patch || "版本未记录",
+      ].join(" · ");
       statusEl.textContent = "英雄列表已加载";
     }
 
@@ -1903,18 +1934,34 @@
       const match = canonicalizeInput(synergyInput, "all");
       const champion = match ? match.id : null;
       if (!champion) return;
-      const data = await (await fetch(`/api/synergy/${champion}?top_n=all`)).json();
+      const lane = document.querySelector("#synergy_lane").value;
+      const data = await (await fetch(`/api/synergy/${champion}?top_n=all&lane=${lane}`)).json();
+      if (!data.ok) {
+        document.querySelector("#synergy_status").textContent = data.error;
+        latestSynergyRows = []; renderSynergyRows();
+        return;
+      }
+      document.querySelector("#synergy_status").textContent = "";
       latestSynergyRows = data.results || [];
       renderSynergyRows();
       const sortText = synergySort.value === "games" ? "组合场次最多" : "胜率最高";
       statusEl.textContent = `协同查询：${data.champion.display_name || data.champion.cn_name || champion}，${sortText}`;
+      document.querySelector("#synergy_status").textContent = statusEl.textContent;
+      if (latestSynergyRows.length === 0) document.querySelector("#synergy_status").textContent += "，暂无达到 100 场的配合数据。";
     }
 
     async function queryCounter() {
       const match = canonicalizeInput(counterInput, "all");
       const champion = match ? match.id : null;
       if (!champion) return;
-      const data = await (await fetch(`/api/counter/${champion}?top_n=all`)).json();
+      const lane = document.querySelector("#counter_lane").value;
+      const data = await (await fetch(`/api/counter/${champion}?top_n=all&lane=${lane}`)).json();
+      if (!data.ok) {
+        document.querySelector("#counter_status").textContent = data.error;
+        renderSimpleRows(document.querySelector("#counter_adc_results"), [], "win_rate", true, true); renderSimpleRows(document.querySelector("#counter_support_results"), [], "win_rate", true, true); document.querySelector("#counter_adc_count").textContent = "0 条"; document.querySelector("#counter_support_count").textContent = "0 条";
+        return;
+      }
+      document.querySelector("#counter_status").textContent = "";
       const adcRows = data.adc || [];
       const supportRows = data.support || [];
       renderSimpleRows(document.querySelector("#counter_adc_results"), adcRows, "win_rate", true, true);
@@ -1922,6 +1969,8 @@
       document.querySelector("#counter_adc_count").textContent = `${adcRows.length} 条`;
       document.querySelector("#counter_support_count").textContent = `${supportRows.length} 条`;
       statusEl.textContent = `反制查询：${champion}`;
+      document.querySelector("#counter_status").textContent = statusEl.textContent;
+      if (adcRows.length === 0 && supportRows.length === 0) document.querySelector("#counter_status").textContent += "，暂无达到 100 场的对位数据。";
     }
 
     async function queryTier() {

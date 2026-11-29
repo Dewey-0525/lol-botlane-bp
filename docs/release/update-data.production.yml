@@ -1,0 +1,51 @@
+# Review copy only. Install as .github/workflows/update-data.yml after launch approval.
+name: Update botlane dataset
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: guarded-kr-production-update
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Set evidence directory
+        run: echo "EVIDENCE_ROOT=$RUNNER_TEMP/guarded-kr-update" >> "$GITHUB_ENV"
+      - run: python -m pip install -r requirements.txt
+      - name: Capture, compare and validate before replacing the snapshot
+        run: python update_data.py --activate --evidence-dir "$EVIDENCE_ROOT"
+      - name: Commit only the verified snapshot and additional champion portraits
+        run: |
+          git add data/botlane_dataset.json static/avatars/
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update guarded KR botlane snapshot'
+          git push origin HEAD:main
+      - name: Keep raw source and rejection receipts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: guarded-kr-update-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.EVIDENCE_ROOT }}
+          retention-days: 7
+          if-no-files-found: warn

@@ -348,6 +348,10 @@ def get_relation_stat(matrix, champion, target):
 
 def get_lane_relation_matrix(db, matrix_key, lane=None):
     by_lane = db.get(f"{matrix_key}_by_lane", {})
+    if db.get("meta", {}).get("positions_required"):
+        if lane not in ("bottom", "support"):
+            raise ValueError("explicit candidate lane required")
+        return by_lane.get(lane, {})
     if lane and by_lane.get(lane):
         return by_lane[lane]
     return db.get(matrix_key, {})
@@ -421,7 +425,7 @@ def calculate_synergy_bonus(
     expected_rating = candidate_expectation_rating + partner_expectation_rating
     synergy_matrix = get_lane_relation_matrix(db, "synergy", candidate_lane)
     stat = extract_stat(
-        get_relation_stat(synergy_matrix, partner, candidate),
+        synergy_matrix.get(candidate, {}).get(partner),
         legacy_games=LEGACY_RELATION_GAMES,
     )
     blended = blended_relation_score(
@@ -431,7 +435,8 @@ def calculate_synergy_bonus(
         SYNERGY_RESIDUAL_WEIGHT,
         DUO_PRIOR_GAMES,
         STRONG_SYNERGY_FLOOR,
-        local_top_games=top_relation_games(synergy_matrix, partner),
+        local_top_games=max((int(extract_stat(raw, legacy_games=LEGACY_RELATION_GAMES)["games"])
+                             for raw in synergy_matrix.get(candidate, {}).values()), default=0),
     )
     return {
         "synergy_bonus": blended["score"],
@@ -1426,7 +1431,7 @@ def run_recommend(role, bp_state, db, top_n=None):
     }
 
 
-def find_counter_picks(enemy, role, db, top_n=5):
+def find_counter_picks(enemy, role, db, top_n=5, enemy_lane=None):
     """
     查“敌方选了 enemy，我方选谁更好打”。
 
@@ -1440,18 +1445,18 @@ def find_counter_picks(enemy, role, db, top_n=5):
     enemy = normalize_champion(enemy)
     role = normalize_champion(role)
     meta = get_role_meta(role)
-    enemy_key_for_candidate = (
-        "vs_adc" if enemy in db["tiers"].get("bottom", {}) else "vs_sup"
-    )
+    if enemy_lane not in ("bottom", "support"):
+        raise ValueError("explicit enemy lane required")
+    enemy_key_for_candidate = "vs_adc" if enemy_lane == "bottom" else "vs_sup"
     candidate_key_for_enemy = "vs_adc" if role == "adc" else "vs_sup"
-    enemy_matchups = db.get("counter", {}).get(enemy, {}).get(candidate_key_for_enemy, {})
+    enemy_matchups = get_lane_relation_matrix(db, "counter", enemy_lane).get(enemy, {}).get(candidate_key_for_enemy, {})
 
     results = []
     for champ, tier in db["tiers"].get(meta["lane"], {}).items():
         if tier == "?":
             continue
         forward_stat = extract_stat(
-            db.get("counter", {}).get(champ, {}).get(enemy_key_for_candidate, {}).get(enemy),
+            get_lane_relation_matrix(db, "counter", meta["lane"]).get(champ, {}).get(enemy_key_for_candidate, {}).get(enemy),
             legacy_games=LEGACY_RELATION_GAMES,
         )
         reverse_stat = extract_stat(enemy_matchups.get(champ), legacy_games=0)

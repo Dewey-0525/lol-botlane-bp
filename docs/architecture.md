@@ -21,63 +21,32 @@ Lolalytics
 
 ### `pre_fetch.py`
 
-负责从 Lolalytics 拉取 KR / Emerald+ / Ranked / 当前默认版本的下路相关数据，并生成离线快照：
+新版候选入口调用 `scripts/collect_kr_snapshot.py`，只接受独立的 `--output` 候选路径，不直接覆盖活动数据。
 
-- bottom / support 两个位置的梯队和基础英雄表现。
-- 英雄之间的下路协同数据。
-- 英雄面对敌方 ADC / 辅助的对位数据。
-- 当前版本刚更新时样本较少，入库最低场次为 100；推荐结果仍会通过可信度字段提示样本成熟度。
-- 核心数据读取公开统计接口里的 `ep=tier`、`ep=build-team`、`ep=counter` 数据。
-- 时间趋势不在这些接口里，需要通过 `--with-timeline` 单独启用 Scrapling 抓取 build 页 Qwik JSON。
+- 官方版本和双语身份资料明确版本；身份按数字 ID 核对。
+- 从韩服 Emerald+ ranked 的 bottom/support 梯队冻结完整名单，逐位置保存 build 和配合原始响应。
+- 核对请求范围、同页基础场次、胜率运算、原始内容哈希、结束名单及原有覆盖底线。关系至少 100 场。
+- 时间趋势来自本轮 build 页，不读取旧趋势；无全服或旧版本兜底。
+- 保存的真实响应可以显式回放，标为 `saved_real_source_replay`，不能冒充现场采集。
 
-输出文件：
-
-```text
-data/botlane_dataset.json
-```
-
-数据结构主要包含：
-
-- `meta`：更新时间和数据来源。
-- `tiers`：bottom/support 梯队。
-- `hero_stats`：英雄基础胜率、场次和可用的时间趋势。
-- `synergy_by_lane` / `counter_by_lane`：按候选位置保存的协同和对位数据。
-- `synergy` / `counter`：兼容旧接口的合并数据。
-
-按位置保存矩阵是推荐准确性的关键：同一个英雄可能同时出现在 bottom 和 support，如果只按英雄名合并，后写入的位置会覆盖先写入的位置，导致配合或对位取到错误位置的数据。
-
-时间趋势数据来自 build 页 Qwik JSON 里的 `time` / `timeWin` 字段。当前可直连的 `mega` 接口只覆盖梯队、协同和对位，不返回时间段字段；因此更新流程分成两层：
-
-- 主动刷新：`python3 update_data.py --with-timeline` 使用 Scrapling 访问英雄 build 页，并从 Qwik JSON 解析 `stats_by_time`。
-- 缓存兜底：如果 Scrapling 被 Cloudflare 拦截或页面没有返回 Qwik 数据，只在基础胜率和场次完全一致时，从本地旧快照继承 `stats_by_time`。
-
-Scrapling 的 build 页 URL 默认只带 `lane / region`。当前版本不传 `patch`，历史版本才显式传 `patch=16.9` 这类参数。不要默认追加 `tier=emerald_plus` 或 `queue=ranked`，否则 Lolalytics 可能返回不同页面或错误口径；如果需要 Emerald 单段位等特殊口径，再显式传入对应参数。
-
-时间趋势属于解释型数据，不参与推荐分主公式；它缺失时不应该阻断基础、配合、对位三类核心数据更新。
+快照字段：`meta` 保存范围、版本、带时区的采集时间和更新比较记录；`champion_catalog` 内含配套身份资料；`hero_stats`、`tiers`、`synergy_by_lane`、`counter_by_lane` 按位置保存。新版 `synergy` / `counter` 固定为空，禁止回退无位置矩阵。旧格式仅保留回退读取能力。
 
 ### `update_data.py`
 
-负责更安全地更新数据。典型流程是：
-
 ```text
-备份旧数据
-  -> 运行 pre_fetch.py
-  -> 校验 data/botlane_dataset.json
-  -> 运行 API smoke tests
-  -> 保留通过校验的新数据
+独占更新锁并读取活动快照
+  -> 独立路径完整采集与校验
+  -> 比较同口径同版本每个英雄位置的基础场次
+  -> 拒绝回落、无法核对的旧位置或旧版本
+  -> 校验新头像且只新增，不覆盖已有 ID
+  -> 新进程运行实际 API，核对全部候选/关系和 16 种选人状态
+  -> 再核对活动文件未被其他程序修改
+  -> 备份后原子替换整个快照（含身份资料）
 ```
 
-可选时间趋势刷新：
+失败不替换活动文件。新增编号版本可重新累计，不从旧版补齐。`restore_backup` 也先校验和运行 API，再切换文件。恢复文件后必须重启/部署网页进程，不能把文件恢复当成服务已经恢复。
 
-```text
-备份旧数据
-  -> 运行 pre_fetch.py --with-timeline
-  -> Scrapling 抓取 build 页 Qwik JSON
-  -> 失败项使用同口径本地快照兜底
-  -> 校验 data/botlane_dataset.json
-  -> 运行 API smoke tests
-```
-
+正式工作流使用已获用户批准的 `docs/release/update-data.production.yml` 配置，每日采集、校验通过后才提交数据与新增头像。隔离验收工作流只保留在测试分支，不能替代正式任务。
 
 ## 推荐引擎
 
@@ -182,7 +151,7 @@ GET  /api/tier/<bottom|support|adc>
 static/avatars/
 ```
 
-英雄中文名和 ID 映射位于：
+新版身份在快照的 `champion_catalog` 中。旧快照回退所需的中文名和 ID 映射位于：
 
 ```text
 scraper/chinese_getchampion/英雄名字.txt

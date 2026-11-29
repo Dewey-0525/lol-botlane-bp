@@ -73,6 +73,9 @@ gunicorn -w 2 -b 0.0.0.0:$PORT wsgi:app
 
 ### 数据自动更新
 
+2026-11-29 用户已批准数据可靠性版本正式部署。`.github/workflows/update-data.yml` 使用已审查的正式配置；隔离测试工作流不进入默认分支。平台实际部署、手动运行和每日定时运行需以各自回执为准。
+
+
 项目已配置 GitHub Actions：
 
 ```text
@@ -89,9 +92,9 @@ gunicorn -w 2 -b 0.0.0.0:$PORT wsgi:app
 
 ```text
 安装依赖
-  -> 运行 python update_data.py
-  -> 运行 API 测试
-  -> 数据有变化则提交 data/botlane_dataset.json
+  -> 运行 python update_data.py --activate
+  -> 完整采集、同版本场次拦截和全部 API 校验
+  -> 通过后才原子切换，提交配套数据和新增头像
   -> Render 自动部署
 ```
 
@@ -144,8 +147,8 @@ https://你的域名/api/health
 GET  /api/health
 GET  /api/champions
 POST /api/recommend
-GET  /api/synergy/jinx
-GET  /api/counter/jinx
+GET  /api/synergy/jinx?lane=bottom
+GET  /api/counter/jinx?lane=bottom
 GET  /api/tier/support
 ```
 
@@ -164,3 +167,14 @@ https://你的域名/static/avatars/222.png
 - 固定数据更新任务，并保留更新日志。
 - 保留 `/api/health` 作为健康检查入口。
 - 如果需要中国大陆更稳定访问，可考虑腾讯云轻量应用服务器、阿里云 ECS、国内云托管或容器平台。
+
+
+## 新版切换和回退
+
+1. 上线前确认默认分支无其他功能改动，归档当前完整提交（代码、数据、身份资料和头像），记录线上健康接口快照。
+2. 在发布副本组合已验收代码、配套完整快照及正式任务审查稿；复查数据版本和采集时间。若审批跨日或源站已换版本，先在独立副本重做现场完整更新，不直接沿用“最新”称呼。
+3. 用户批准后才把发布提交合入默认分支并部署；网页进程必须重新启动才能读取新快照。核对 Render 实际版本、元数据、页面选人、双位置查询和 16 种推荐状态。
+4. 启动失败、元数据不符或推荐请求失败时，停止后续更新发布，恢复归档的完整代码/数据组合并重新部署；再核对同一请求和页面。仅恢复文件不算恢复成功。
+5. 正式每日任务的真实定时运行和 Render 平台发布/回退必须分别观察；隔离 GitHub/Linux 的手动验收不能替代它们。当前未执行这些正式操作。
+
+`restore_backup` 只在当前代码下校验并恢复数据文件，不承担 Render 版本切换；平台回退应选配套完整提交。历史命令行 `main.py` 未纳入本轮网页产品验收，不用于读取新版位置快照。

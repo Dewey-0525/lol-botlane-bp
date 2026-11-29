@@ -183,7 +183,11 @@ def load_db():
             "找不到 data/botlane_dataset.json，请先运行 python3 pre_fetch.py"
         )
     with open(DB_PATH, "r", encoding="utf-8") as file:
-        return json.load(file)
+        db = json.load(file)
+    if db.get("meta", {}).get("positions_required"):
+        from scripts.kr_dataset_contract import validate_position_dataset
+        validate_position_dataset(db, load_champion_meta(db))
+    return db
 
 
 def get_db():
@@ -193,9 +197,9 @@ def get_db():
     return DB
 
 
-def load_champion_meta():
+def load_champion_meta(db=None):
     from scripts.kr_trial_catalog import app_metadata
-    data_meta = get_db().get("meta", {})
+    data_meta = (db if db is not None else get_db()).get("meta", {})
     catalog_path = (os.environ.get("BOTLANE_CATALOG_PATH") or
                     os.path.join(os.path.dirname(DB_PATH), "champion_catalog.json"))
     if os.path.exists(catalog_path):

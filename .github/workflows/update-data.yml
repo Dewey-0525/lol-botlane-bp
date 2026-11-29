@@ -138,6 +138,16 @@ jobs:
               --catalog-source-dir "$EVIDENCE_ROOT/imported/identity" \
               --output-dir "$EVIDENCE_ROOT/replayed-application/round-$round"
           done
+      - name: Verify actual two-worker WSGI startup and recovery
+        if: inputs.scope == 'full' || inputs.scope == 'replay'
+        run: |
+          if [ "$VALIDATION_SCOPE" = 'full' ]; then
+            RUNTIME_PATH="$EVIDENCE_ROOT/application/round-3/runtime"
+          else
+            RUNTIME_PATH="$EVIDENCE_ROOT/replayed-application/round-3/runtime"
+          fi
+          python scripts/check_kr_candidate_server.py \
+            --runtime-dir "$RUNTIME_PATH" --output-dir "$EVIDENCE_ROOT/wsgi-recovery"
       - name: Preserve source and failure evidence
         if: always()
         uses: actions/upload-artifact@v7

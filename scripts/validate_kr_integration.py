@@ -51,7 +51,8 @@ def main(argv=None):
         if not report["existing_admission_checks"]["passed"]:
             raise ValueError("trial data does not meet existing production coverage floors")
         runtime = prepare_runtime(output / "runtime")
-        source_files = ("app.py", "bp_engine.py", "templates/index.html")
+        source_files = ("app.py", "bp_engine.py", "templates/index.html", "wsgi.py",
+                        "scripts/kr_dataset_contract.py", "scripts/kr_trial_catalog.py")
         report["candidate_source_hashes"] = hashes(source_files)
         report["runtime_source_hashes"] = {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest() for name in source_files}
         if report["candidate_source_hashes"] != report["runtime_source_hashes"]:

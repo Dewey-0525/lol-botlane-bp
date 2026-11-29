@@ -36,7 +36,8 @@ def main(argv=None):
     if (db['meta'].get('trial_only'), db['meta'].get('production_accepted')) not in ((True, False), (False, True)):
         raise ValueError('server checker requires an explicit snapshot acceptance state')
     report = dict(started_at_utc=_utc_now(), passed=False, production_accepted=False,
-                  mode='REAL_LOOPBACK_TWO_WORKER_GUNICORN_WITH_SAVED_SOURCE',
+                  mode='REAL_LOOPBACK_TWO_WORKER_GUNICORN',
+                  source_capture_mode=db['meta'].get('source_capture_mode', 'saved_real_source_replay'),
                   snapshot_sha256=hashlib.sha256(raw).hexdigest(),
                   snapshot_time=db['meta']['update_time'],
                   snapshot_marked_active=db['meta']['production_accepted'],

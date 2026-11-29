@@ -64,9 +64,12 @@ class UpdateTransactionTests(unittest.TestCase):
         with patch.object(updater, 'run_command', side_effect=self.collector(candidate)), \
                 patch.object(updater, 'run_api_tests', side_effect=ValueError('injected API failure')):
             with self.assertRaisesRegex(ValueError, 'injected API failure'):
-                updater.update_data()
+                updater.update_data(activate=True, evidence_dir=self.directory/'failed-update-evidence')
         self.assertEqual(self.observed_during_collection['data_meta']['transaction_fixture'], 'old')
         self.assertEqual(self.active.read_bytes(), self.old_bytes)
+        receipt = json.loads((self.directory/'failed-update-evidence/update-report.json').read_text())
+        self.assertTrue(receipt['activation_requested'])
+        self.assertFalse(receipt['activated'])
 
     def test_real_api_child_checks_candidate_before_publication(self):
         candidate = copy.deepcopy(self.original)

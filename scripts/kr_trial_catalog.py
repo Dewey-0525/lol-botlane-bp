@@ -1,4 +1,4 @@
-"""Numeric-ID champion identity for isolated trials; no production map updates."""
+"""Numeric-ID champion identity; legacy map remains unchanged for rollback."""
 import re
 
 from champion_aliases import CHAMPION_ALIASES

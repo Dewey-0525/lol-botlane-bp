@@ -248,7 +248,7 @@ def update_data(with_timeline=False, timeline_limit=None, timeline_headed=False,
     if evidence == Path(BASE_DIR) or Path(BASE_DIR) in evidence.parents:
         raise ValueError('更新证据必须写在仓库外')
     evidence.mkdir(parents=True, exist_ok=True)
-    receipt = dict(passed=False, deployed=False, activated=activate)
+    receipt = dict(passed=False, deployed=False, activation_requested=activate, activated=False)
     with dataset_lock(), tempfile.TemporaryDirectory(prefix=".botlane-update-", dir=os.path.dirname(DATA_PATH)) as directory:
         original_digest = file_digest(DATA_PATH)
         candidate = os.path.join(directory, "botlane_dataset.json")
@@ -282,7 +282,7 @@ def update_data(with_timeline=False, timeline_limit=None, timeline_headed=False,
             with open(candidate, "rb") as file:
                 os.fsync(file.fileno())
             os.replace(candidate, DATA_PATH)
-            receipt.update(passed=True, update_guard=guard, snapshot_sha256=file_digest(DATA_PATH),
+            receipt.update(passed=True, activated=activate, update_guard=guard, snapshot_sha256=file_digest(DATA_PATH),
                            source_capture_mode=data['meta'].get('source_capture_mode'))
         except Exception as exc:
             receipt['error'] = f'{type(exc).__name__}: {exc}'

@@ -182,26 +182,33 @@ def run_round(number, scopes, output, manifest, workers):
 def cache_expiry_delay(source, now=None):
     """Use the server's actual cache lifetime; no invented data tolerance."""
     headers = {key.lower(): value for key, value in source.get("response_headers", {}).items()}
-    match = re.search(r"(?:^|,)\s*max-age\s*=\s*(\d+)", headers.get("cache-control", ""), re.I)
+    directives = headers.get("cache-control", "")
+    shared_match = re.search(r"(?:^|,)\s*s-maxage\s*=\s*(\d+)\s*(?=,|$)", directives, re.I)
+    match = shared_match or re.search(r"(?:^|,)\s*max-age\s*=\s*(\d+)\s*(?=,|$)", directives, re.I)
     age = headers.get("age")
     if match is None:
         return None
+    lifetime = int(match.group(1))
     if age is None:
-        # Fresh cache entries can omit Age. Infer cache age only from an
-        # explicitly fresh cache status and the server's matching timestamps.
-        if headers.get("cf-cache-status", "").upper() not in ("EXPIRED", "MISS", "REVALIDATED"):
-            return None
-        try:
-            date = parsedate_to_datetime(headers["date"])
-            modified = parsedate_to_datetime(headers["last-modified"])
-            age = (date - modified).total_seconds()
-        except (KeyError, ValueError, TypeError):
-            return None
-        if age < 0 or age > int(match.group(1)):
+        cache_status = headers.get("cf-cache-status", "").upper()
+        if cache_status == "HIT":
+            # A hit can omit Age. Waiting the entire declared lifetime from
+            # receipt covers the maximum remaining time, without guessing its age.
+            age = 0
+        elif cache_status in ("EXPIRED", "MISS", "REVALIDATED"):
+            try:
+                date = parsedate_to_datetime(headers["date"])
+                modified = parsedate_to_datetime(headers["last-modified"])
+                age = (date - modified).total_seconds()
+            except (KeyError, ValueError, TypeError):
+                return None
+            if age < 0 or age > lifetime:
+                return None
+        else:
             return None
     elif not str(age).isdigit():
         return None
-    remaining = max(0, int(match.group(1)) - int(age))
+    remaining = max(0, lifetime - int(age))
     completed = datetime.fromisoformat(source["completed_at_utc"]).timestamp()
     # One second accounts for whole-second Age precision, not sample drift.
     return max(0, completed + remaining + 1 - (time.time() if now is None else now))

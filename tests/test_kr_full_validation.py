@@ -86,6 +86,19 @@ class FullValidationTests(unittest.TestCase):
         meta["response_headers"]["cf-cache-status"] = "DYNAMIC"
         self.assertIsNone(cache_expiry_delay(meta, now=stamp))
 
+    def test_production_cache_hit_without_age_waits_full_declared_lifetime(self):
+        from datetime import datetime
+        meta = dict(completed_at_utc="2026-11-29T13:29:29+00:00", response_headers={
+            "Cache-Control": "max-age=1800", "cf-cache-status": "HIT",
+            "Date": "Sun, 29 Nov 2026 13:29:29 GMT", "Last-Modified": "Sun, 29 Nov 2026 13:29:29 GMT"})
+        stamp = datetime.fromisoformat(meta["completed_at_utc"]).timestamp()
+        self.assertEqual(cache_expiry_delay(meta, now=stamp), 1801)
+        self.assertEqual(cache_expiry_delay(meta, now=stamp+1801), 0)
+        meta["response_headers"]["Cache-Control"] += ", s-maxage=2400"
+        self.assertEqual(cache_expiry_delay(meta, now=stamp), 2401)
+        del meta["response_headers"]["Cache-Control"]
+        self.assertIsNone(cache_expiry_delay(meta, now=stamp))
+
     def test_cache_retry_does_not_accept_a_second_mismatch(self):
         self._exercise_recovery("population_mismatch", False)
 

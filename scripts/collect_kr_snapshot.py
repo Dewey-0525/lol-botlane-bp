@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.probe_kr_build_source import REPO_ROOT, create_output_dir, fetch_evidence, _utc_now
 from scripts.kr_trial_catalog import build_catalog
 from scripts.kr_trial_dataset import build_dataset, read_json
+from scripts.kr_position_removals import capture_removals, verified_removals
+from scripts.kr_update_guard import UPDATE_POLICY
 from scripts.kr_dataset_contract import validate_position_dataset
 from scripts.prepare_kr_identity import main as capture_identity
 from scripts.check_kr_roster_stability import main as check_end_roster
@@ -50,7 +52,10 @@ def emit_candidate(trial, identity, number, output, mode='saved_real_source_repl
         source_capture_mode=mode,
         source_manifest_sha256=audit['manifest_sha256'],
         historical_source_issue='16.22 Brand support 1171->1164: cause remains unconfirmed',
-        source_admission_policy='reject_same_scope_base_count_regression_v1')
+        source_admission_policy=UPDATE_POLICY)
+    removals = verified_removals(trial, catalog, dataset)
+    if removals:
+        dataset['meta']['position_removal_observations'] = removals
     validate_position_dataset(dataset, {row['key']: row for row in catalog['champions'].values()})
     assets = output.with_suffix('.assets')
     assets.mkdir(exist_ok=False)
@@ -79,6 +84,7 @@ def main(argv=None):
     parser.add_argument('--output', required=True)
     parser.add_argument('--evidence-dir')
     parser.add_argument('--source-capture-dir', help='Isolated saved-source replay only; never claims to be fresh')
+    parser.add_argument('--baseline', help='Active snapshot for same-patch removal checks during live collection')
     parser.add_argument('--round', type=int, default=1)
     parser.add_argument('--patch')
     parser.add_argument('--identity-version')
@@ -132,6 +138,8 @@ def main(argv=None):
             summary = observed['summary']
             if not summary['complete'] or summary['failures'] or summary['population_mismatches']:
                 raise ValueError('complete KR capture failed; no global, older or partial fallback')
+            if args.baseline:
+                capture_removals(trial, manifest, catalog, read_json(args.baseline))
             if check_end_roster(['--trial-dir', str(trial), '--catalog-file', str(identity/'catalog.json')]):
                 raise ValueError('source candidate roster changed during capture')
             save(trial/'report.json', dict(exit_code=0, all_planned_rounds_completed=True, source_count_regression_detected=False,

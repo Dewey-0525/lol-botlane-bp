@@ -257,6 +257,8 @@ def update_data(with_timeline=False, timeline_limit=None, timeline_headed=False,
             args.append("--with-timeline")
         if source_capture_dir:
             args.extend(['--source-capture-dir', str(source_capture_dir), '--round', str(round_number)])
+        else:
+            args.extend(['--baseline', str(Path(DATA_PATH).resolve())])
         if patch:
             args.extend(['--patch', patch])
         if identity_version:
@@ -265,7 +267,8 @@ def update_data(with_timeline=False, timeline_limit=None, timeline_headed=False,
             previous = validate_dataset(DATA_PATH, require_guarded=True)
             run_command(args)
             data = validate_dataset(candidate, require_guarded=True)
-            guard = compare_snapshots(previous, data)
+            removals = data['meta'].pop('position_removal_observations', {})
+            guard = compare_snapshots(previous, data, removals=removals)
             guard['baseline_sha256'] = original_digest
             data['meta']['update_guard'] = guard
             data['meta']['trial_only'] = not activate

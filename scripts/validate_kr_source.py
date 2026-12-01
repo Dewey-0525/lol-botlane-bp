@@ -80,14 +80,18 @@ def tier_roster(payload, lane, catalog=None):
     return sorted(result, key=lambda row: row["champion"]), excluded
 
 
+def tier_url(patch, lane):
+    params = dict(ep="tier", v="1", patch=patch, lane=lane,
+                  tier="emerald_plus", queue="ranked", region="kr")
+    return "https://a1.lolalytics.com/mega/?" + urlencode(params)
+
+
 def fetch_manifest(patch, output, catalog=None):
     sources, candidates, excluded = {}, [], []
     directory = output / "roster"
     directory.mkdir()
     for lane in ("bottom", "support"):
-        params = dict(ep="tier", v="1", patch=patch, lane=lane,
-                      tier="emerald_plus", queue="ranked", region="kr")
-        url = "https://a1.lolalytics.com/mega/?" + urlencode(params)
+        url = tier_url(patch, lane)
         body, meta = fetch_evidence(url, directory / f"{lane}.json")
         sources[lane] = meta
         if body is None or meta.get("http_status") != 200:

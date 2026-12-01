@@ -63,9 +63,10 @@ def main(argv=None):
 
         # A deliberately modified disposable baseline reproduces a drop of one.
         # Candidate raw source stays untouched. This is a fixture, not a natural source event.
-        modified = json.loads(good)
-        champion = 'brand' if 'brand' in modified['hero_stats']['support'] else next(iter(modified['hero_stats']['support']))
-        modified['hero_stats']['support'][champion]['games'] += 1
+        modified = json.loads(before)
+        common = modified['hero_stats']['support'].keys() & data['hero_stats']['support'].keys()
+        champion = 'brand' if 'brand' in common else min(common)
+        modified['hero_stats']['support'][champion]['games'] = data['hero_stats']['support'][champion]['games'] + 1
         modified['meta']['synthetic_test_fixture'] = 'baseline count +1; not a real source observation'
         active.write_text(json.dumps(modified, ensure_ascii=False))
         negative_before = active.read_bytes()

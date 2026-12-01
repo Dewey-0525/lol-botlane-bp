@@ -48,6 +48,25 @@ def validate_win_arithmetic(bundle, team):
     return checked
 
 
+def replay_position_case(directory, case, scope):
+    """Rebuild a matching detail/duo observation from its original responses."""
+    if case["requested_scope"] != scope.conditions() or case["status"] != "population_matches_scope_not_echoed":
+        raise SourceValidationError("position request scope or status mismatch")
+    for label, url in (("build", scope.build_url()), ("team", scope.team_url())):
+        if case["sources"][label].get("url") != url or case["sources"][label].get("final_url") != url:
+            raise SourceValidationError("request URL or redirect scope mismatch")
+    bundle = parse_build_page(verified_body(directory, "build.html", case["sources"]["build"]).decode(), scope)
+    if bundle["hero_stats"]["games"] < 100:
+        raise SourceValidationError("same-page candidate base is below the existing 100-game threshold")
+    team = compare_team_payload(json.loads(verified_body(directory, "team.json", case["sources"]["team"])), bundle, scope)
+    if not team["population_matches"]:
+        raise SourceValidationError("team population mismatch")
+    checked = validate_win_arithmetic(bundle, team)
+    if bundle != read_json(directory / "bundle.json") or team != read_json(directory / "team_comparison.json"):
+        raise SourceValidationError("stored derived data differs from raw replay")
+    return bundle, team, checked
+
+
 def build_dataset(trial, round_number, catalog):
     trial = Path(trial)
     manifest = read_json(trial / "manifest.json")
@@ -82,25 +101,13 @@ def build_dataset(trial, round_number, catalog):
             raise SourceValidationError("candidate identity, threshold, or tier mismatch")
         lane = key[1]
         scope = BuildScope(name, key[0], lane, patch)
-        if requested != scope.conditions():
-            raise SourceValidationError("case request scope mismatch")
         directory = trial / f"round-{round_number}" / f"{name}_{lane}"
         # Retry evidence has its own immutable directory, never silently use
         # the initially mismatched files after a successful recorded retry.
         if case.get("previous_attempt") is not None:
             directory = directory.parent / "after-cache-expiry" / f"{name}_{lane}"
-        for label, url in (("build", scope.build_url()), ("team", scope.team_url())):
-            if case["sources"][label].get("url") != url or case["sources"][label].get("final_url") != url:
-                raise SourceValidationError("request URL or redirect scope mismatch")
-        bundle = parse_build_page(verified_body(directory, "build.html", case["sources"]["build"]).decode(), scope)
-        if bundle["hero_stats"]["games"] < 100:
-            raise SourceValidationError("same-page candidate base is below the existing 100-game threshold")
-        team = compare_team_payload(json.loads(verified_body(directory, "team.json", case["sources"]["team"])), bundle, scope)
-        if not team["population_matches"]:
-            raise SourceValidationError("team population mismatch")
-        audit["source_rate_rows_checked"] += validate_win_arithmetic(bundle, team)
-        if bundle != read_json(directory / "bundle.json") or team != read_json(directory / "team_comparison.json"):
-            raise SourceValidationError("stored derived data differs from raw replay")
+        bundle, team, checked = replay_position_case(directory, case, scope)
+        audit["source_rate_rows_checked"] += checked
         audit["raw_responses_verified"] += 2
         db["tiers"][lane][name] = TIER_KEY_LABELS[row["tier_key"]]
         db["hero_stats"][lane][name] = bundle["hero_stats"]

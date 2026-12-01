@@ -29,6 +29,34 @@ class ConsecutiveSnapshotTests(unittest.TestCase):
             compare_snapshots(snapshot(), changed)
         self.assertEqual(error.exception.details['missing_previous_positions'], [dict(champion='brand', lane='support')])
 
+    def test_verified_removal_carries_same_patch_count_until_position_returns(self):
+        active = snapshot()
+        removed = snapshot()
+        del removed['hero_stats']['bottom']['brand']
+        evidence = {'bottom': {'brand': dict(games=1180, build_sha256='1'*64, team_sha256='2'*64)}}
+        removed['meta']['update_guard'] = compare_snapshots(active, removed, removals=evidence)
+        self.assertEqual(removed['meta']['update_guard']['removed_positions'][0]['games'], 1180)
+        still_absent = copy.deepcopy(removed)
+        still_absent['meta']['update_guard'] = compare_snapshots(removed, still_absent)
+        self.assertEqual(still_absent['meta']['update_guard']['retired_position_counts']['bottom'], {'brand': 1180})
+        with self.assertRaises(SnapshotUpdateRejected) as error:
+            compare_snapshots(still_absent, snapshot(1179))
+        self.assertEqual(error.exception.details['regressions'][0]['previous'], 1180)
+        returned = compare_snapshots(still_absent, snapshot(1180))
+        self.assertEqual(returned['returned_positions'], [dict(champion='brand', lane='bottom')])
+        self.assertEqual(returned['retired_position_counts']['bottom'], {})
+        next_patch = snapshot(100)
+        next_patch['meta']['patch'] = '16.24'
+        self.assertEqual(compare_snapshots(still_absent, next_patch)['retired_position_counts']['bottom'], {})
+
+    def test_verified_removal_still_rejects_drop(self):
+        removed = snapshot()
+        del removed['hero_stats']['bottom']['brand']
+        evidence = {'bottom': {'brand': dict(games=1164, build_sha256='1'*64, team_sha256='2'*64)}}
+        with self.assertRaises(SnapshotUpdateRejected) as error:
+            compare_snapshots(snapshot(), removed, removals=evidence)
+        self.assertEqual(error.exception.details['regressions'], [dict(champion='brand', lane='bottom', previous=1171, candidate=1164)])
+
     def test_patch_advance_can_start_lower_counts_but_downgrade_is_rejected(self):
         newer = snapshot(100, 100)
         newer['meta']['patch'] = '16.24'

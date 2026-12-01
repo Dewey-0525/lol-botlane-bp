@@ -1026,8 +1026,9 @@
         </label>
         <button class="primary" id="query_tier" type="button">查看梯队</button>
       </section>
+      <p id="tier_status" role="status" aria-live="polite"></p>
       <table>
-        <thead><tr><th>排名</th><th>英雄</th><th>梯队</th><th>胜率</th><th>场次</th></tr></thead>
+        <thead><tr><th>源榜排名</th><th>英雄</th><th>梯队</th><th>胜率</th><th>场次</th></tr></thead>
         <tbody id="tier_results"></tbody>
       </table>
     </section>
@@ -1890,7 +1891,7 @@
       });
     });
 
-    function renderSimpleRows(tbody, rows, scoreLabel = "win_rate", showGames = false, showCounterMeta = false) {
+    function renderSimpleRows(tbody, rows, scoreLabel = "win_rate", showGames = false, showCounterMeta = false, showSourceRank = false) {
       tbody.innerHTML = "";
       rows.forEach((row, index) => {
         const tr = document.createElement("tr");
@@ -1898,7 +1899,7 @@
           ? `正向 ${row.forward_win_rate ?? "-"}% / ${row.forward_games ?? 0}场，反向 ${row.reverse_win_rate ?? "-"}% / ${row.reverse_games ?? 0}场`
           : "";
         tr.innerHTML = `
-          <td>${index + 1}</td>
+          <td>${showSourceRank ? (row.rank ?? "—") : index + 1}</td>
           <td>
             <div class="champ">
               <img src="${row.avatar}" alt="">
@@ -1972,10 +1973,23 @@
       if (adcRows.length === 0 && supportRows.length === 0) document.querySelector("#counter_status").textContent += "，暂无达到 100 场的对位数据。";
     }
 
+    let tierRequest = 0;
     async function queryTier() {
-      const data = await (await fetch(`/api/tier/${tierLane.value}`)).json();
-      const rows = (data.results || []).map((row) => ({...row, display_name: row.cn_name, english_name: row.name}));
-      renderSimpleRows(document.querySelector("#tier_results"), rows, "win_rate", true);
+      const requestId = ++tierRequest;
+      const body = document.querySelector("#tier_results");
+      const status = document.querySelector("#tier_status");
+      body.replaceChildren();
+      status.textContent = "正在加载梯队榜…";
+      try {
+        const response = await fetch(`/api/tier/${tierLane.value}`);
+        const data = await response.json();
+        if (requestId !== tierRequest) return;
+        if (!response.ok || !data.ok) throw new Error(data.error || "加载失败");
+        renderSimpleRows(body, data.results, "win_rate", true, false, true);
+        status.textContent = data.rank_source ? "" : "此快照没有源榜名次，按梯队展示。";
+      } catch (error) {
+        if (requestId === tierRequest) status.textContent = `梯队榜加载失败：${error.message}`;
+      }
     }
 
     tabButtons.forEach((button) => {

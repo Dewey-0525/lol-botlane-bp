@@ -7,7 +7,7 @@
   python3 test_api.py
 """
 
-from app import app
+from app import app, get_db
 
 
 def assert_ok(response, path):
@@ -121,8 +121,19 @@ def test_recommend_rejects_wrong_lane_champions(client):
 def test_side_features(client):
     assert_ok(client.get("/api/synergy/jinx?top_n=3&lane=bottom"), "/api/synergy/jinx")
     assert_ok(client.get("/api/counter/jinx?top_n=3&lane=bottom"), "/api/counter/jinx")
-    data = assert_ok(client.get("/api/tier/support"), "/api/tier/support")
-    assert data["results"], "tier results are empty"
+    for lane in ('bottom', 'support'):
+        path = f'/api/tier/{lane}'
+        payload = assert_ok(client.get(path), path)
+        rows = payload['results']
+        assert rows, 'tier results are empty'
+        board = get_db().get('tier_board', {}).get(lane)
+        if board is None:
+            assert payload['rank_source'] is None and all(row['rank'] is None for row in rows)
+        else:
+            assert payload['rank_source'] == 'lolalytics'
+            assert [row['id'] for row in rows] == sorted(board, key=lambda name: board[name]['rank'])
+            for row in rows:
+                assert {key: row[key] for key in ('rank', 'win_rate', 'games')} == board[row['id']]
 
 
 def main():

@@ -25,6 +25,7 @@ except ImportError:
     lazy_pinyin = None
 
 from bp_engine import (
+    TIER_SCORES,
     VALID_KEYS,
     extract_stat,
     find_counter_picks,
@@ -558,12 +559,24 @@ def tier(lane):
     if lane not in ("bottom", "support"):
         return api_error("lane 必须是 bottom/adc 或 support")
 
+    results = build_champion_list(db, lane)
+    board = db.get('tier_board', {}).get(lane)
+    if board is not None:
+        for row in results:
+            row.update(board[row['id']])
+        results.sort(key=lambda row: row['rank'])
+    else:
+        for row in results:
+            row['rank'] = None
+        results.sort(key=lambda row: (-TIER_SCORES.get(row['tier'], 0), row['id']))
+
     return jsonify(
         {
             "ok": True,
             "lane": lane,
             "data_meta": db.get("meta", {}),
-            "results": build_champion_list(db, lane),
+            "rank_source": "lolalytics" if board is not None else None,
+            "results": results,
         }
     )
 

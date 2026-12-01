@@ -20,6 +20,39 @@ def verified_body(directory, name, metadata):
     return body
 
 
+def verified_roster_board(directory, manifest, catalog):
+    """Keep source rank and its displayed statistics from the same roster response."""
+    from scripts.validate_kr_source import tier_roster, tier_url
+
+    if any(manifest.get(key) != value for key, value in
+           {'region': 'kr', 'tier': 'emerald_plus', 'queue': 'ranked'}.items()):
+        raise SourceValidationError('tier roster scope mismatch')
+    candidates, board = [], {}
+    has_source_ranks = True
+    for lane in ('bottom', 'support'):
+        meta = manifest['sources'][lane]
+        url = tier_url(manifest['patch'], lane)
+        if meta.get('url') != url or meta.get('final_url') != url:
+            raise SourceValidationError('tier roster request URL or redirect scope mismatch')
+        payload = json.loads(verified_body(directory / 'roster', f'{lane}.json', meta))
+        rows, _ = tier_roster(payload, lane, catalog)
+        candidates.extend(rows)
+        ranks, board[lane] = set(), {}
+        for row in rows:
+            source = payload['tier'][row['tier_key']]['lane'][lane]['cid'][str(row['champion_id'])]
+            rank = source.get('rank')
+            if type(rank) is not int or rank < 1 or rank in ranks:
+                has_source_ranks = False
+                continue
+            ranks.add(rank)
+            board[lane][row['champion']] = dict(rank=rank, games=row['games'], win_rate=row['win_rate'])
+    if candidates != manifest['candidates']:
+        raise SourceValidationError('tier roster differs from the original response')
+    # Rank is display-only. If the source omits usable ranks, keep updating
+    # the recommendation snapshot and let the board explain their absence.
+    return board if has_source_ranks else None
+
+
 def win_interval(games, rate):
     # Source rates have two decimal places. Include both rounding boundaries;
     # this is displayed precision, not a tolerance for different populations.
@@ -120,6 +153,10 @@ def build_dataset(trial, round_number, catalog):
         audit["case_count"] += 1
     if seen != expected.keys():
         raise SourceValidationError("missing full-pool trial cases")
+    if 'sources' in manifest:
+        board = verified_roster_board(trial, manifest, catalog)
+        if board is not None:
+            db['tier_board'] = board
     db["meta"] = dict(update_time=report["completed_at_utc"], patch=patch, region="kr",
                       tier="emerald_plus", queue="ranked", source="KR isolated build trial",
                       production_accepted=False, trial_only=True, min_relation_games=100,

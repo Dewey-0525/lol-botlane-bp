@@ -27,6 +27,8 @@ def validate_position_dataset(db, identities):
         raise ValueError('数据更新时间缺少时区')
     if db.get('synergy') != {} or db.get('counter') != {}:
         raise ValueError('按位置数据不能夹带无位置矩阵')
+    if 'tier_board' in db and (not isinstance(db['tier_board'], dict) or db['tier_board'].keys() != {'bottom', 'support'}):
+        raise ValueError('梯队榜位置无效')
 
     def relation(record):
         if (not isinstance(record, dict) or type(record.get('games')) is not int
@@ -40,6 +42,17 @@ def validate_position_dataset(db, identities):
         for key in ('hero_stats', 'synergy_by_lane', 'counter_by_lane'):
             if not isinstance(db[key][lane], dict) or set(db[key][lane]) != set(tiers):
                 raise ValueError('按位置数据覆盖不完整')
+        if 'tier_board' in db:
+            board = db['tier_board'].get(lane)
+            if not isinstance(board, dict) or board.keys() != tiers.keys():
+                raise ValueError('梯队榜覆盖不完整')
+            ranks = set()
+            for row in board.values():
+                relation(row)
+                rank = row.get('rank')
+                if type(rank) is not int or rank < 1 or rank in ranks:
+                    raise ValueError('梯队榜源排名无效')
+                ranks.add(rank)
         for champion in tiers:
             if champion not in identities:
                 raise ValueError('候选英雄缺少已核对身份')
